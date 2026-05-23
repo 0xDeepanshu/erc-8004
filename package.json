@@ -1,0 +1,22 @@
+{
+  "name": "agent-service",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "tsx --env-file=.env src/index.ts",
+    "execute": "tsx --env-file=.env src/execute.ts",
+    "server": "tsx --env-file=.env src/server.ts"
+  },
+  "dependencies": {
+    "@circle-fin/developer-controlled-wallets": "^10.3.1",
+    "@circle-fin/smart-contract-platform": "^10.3.1",
+    "viem": "^2.50.4"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/node": "^25.9.1",
+    "tsx": "^4.19.0",
+    "typescript": "^6.0.3"
+  }
+}

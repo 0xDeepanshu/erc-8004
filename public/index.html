@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Agent Dashboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = { theme: { extend: { colors: { surface: '#0f1117', card: '#1a1d2e', accent: '#6366f1', 'accent-hover': '#5558e6' } } } }
+  </script>
+</head>
+<body class="bg-surface text-gray-100 min-h-screen font-mono">
+  <div class="max-w-3xl mx-auto px-4 py-8">
+    <div class="flex items-center gap-3 mb-8">
+      <div class="w-8 h-8 rounded-lg bg-accent flex items-center justify-center text-xs font-bold">AI</div>
+      <div>
+        <h1 class="text-lg font-semibold">Agent Dashboard</h1>
+        <p class="text-xs text-gray-500">Arc Testnet • Circle SCA</p>
+      </div>
+    </div>
+
+    <div id="agent-info" class="grid grid-cols-2 gap-3 mb-6">
+      <div class="col-span-2 bg-card rounded-xl p-4 border border-gray-800">
+        <div class="text-xs text-gray-500 mb-1">Agent Wallet</div>
+        <div class="text-sm truncate" id="wallet-address">—</div>
+      </div>
+      <div class="bg-card rounded-xl p-4 border border-gray-800">
+        <div class="text-xs text-gray-500 mb-1">Session Key</div>
+        <div class="text-sm truncate" id="session-key">—</div>
+      </div>
+      <div class="bg-card rounded-xl p-4 border border-gray-800">
+        <div class="text-xs text-gray-500 mb-1">ERC-8004 ID</div>
+        <div class="text-sm" id="agent-id">—</div>
+      </div>
+    </div>
+
+    <div class="bg-card rounded-xl p-5 border border-gray-800 mb-6">
+      <div class="flex items-center justify-between mb-3">
+        <div class="text-xs text-gray-500 uppercase tracking-wide">Balance</div>
+        <button onclick="refreshBalance()" class="text-xs text-accent hover:text-accent-hover">refresh</button>
+      </div>
+      <div id="balance-list" class="space-y-2">
+        <div class="text-sm text-gray-400">Loading...</div>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+      <div class="bg-card rounded-xl p-5 border border-gray-800">
+        <div class="text-xs text-gray-500 uppercase tracking-wide mb-4">Mint MTK Tokens</div>
+        <form id="mint-form" onsubmit="mintTokens(event)" class="space-y-3">
+          <div>
+            <label class="text-xs text-gray-400 block mb-1">Recipient</label>
+            <input type="text" id="mint-to" value="0x4d6bd72d6879446824d8e3846a16c4aed3e704bb"
+              class="w-full bg-surface border border-gray-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-accent" />
+          </div>
+          <div>
+            <label class="text-xs text-gray-400 block mb-1">Amount (base units)</label>
+            <input type="text" id="mint-amount" value="1000000000000000000"
+              class="w-full bg-surface border border-gray-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-accent" />
+          </div>
+          <button type="submit"
+            class="w-full bg-accent hover:bg-accent-hover rounded-lg py-2 text-sm font-medium transition-colors">
+            Mint Tokens
+          </button>
+        </form>
+        <div id="mint-result" class="mt-3 text-sm hidden"></div>
+      </div>
+
+      <div class="bg-card rounded-xl p-5 border border-gray-800">
+        <div class="text-xs text-gray-500 uppercase tracking-wide mb-4">Send USDC</div>
+        <form id="pay-form" onsubmit="payUSDC(event)" class="space-y-3">
+          <div>
+            <label class="text-xs text-gray-400 block mb-1">Recipient</label>
+            <input type="text" id="pay-to" placeholder="0x..."
+              class="w-full bg-surface border border-gray-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-accent" />
+          </div>
+          <div>
+            <label class="text-xs text-gray-400 block mb-1">Amount (USDC)</label>
+            <input type="text" id="pay-amount" value="1"
+              class="w-full bg-surface border border-gray-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-accent" />
+          </div>
+          <button type="submit"
+            class="w-full bg-green-600 hover:bg-green-700 rounded-lg py-2 text-sm font-medium transition-colors">
+            Send USDC
+          </button>
+        </form>
+        <div id="pay-result" class="mt-3 text-sm hidden"></div>
+      </div>
+    </div>
+
+    <div class="bg-card rounded-xl p-5 border border-gray-800">
+      <div class="text-xs text-gray-500 uppercase tracking-wide mb-3">Transaction Log</div>
+      <div id="tx-log" class="space-y-1 text-xs max-h-48 overflow-y-auto">
+        <div class="text-gray-500">No transactions yet</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    async function api(path, opts = {}) {
+      const r = await fetch(path, { headers: { 'Content-Type': 'application/json' }, ...opts });
+      return r.json();
+    }
+
+    function logTx(msg, isError = false) {
+      const el = document.getElementById('tx-log');
+      const d = new Date().toLocaleTimeString();
+      el.innerHTML = `<div class="${isError ? 'text-red-400' : 'text-gray-300'}">[${d}] ${msg}</div>` + el.innerHTML;
+      el.querySelector('.text-gray-500')?.remove();
+    }
+
+    async function loadAgent() {
+      const data = await api('/api/agent');
+      document.getElementById('wallet-address').textContent = data.walletAddress;
+      document.getElementById('session-key').textContent = data.sessionKeyAddress;
+      document.getElementById('agent-id').textContent = data.agentId;
+      logTx('Agent info loaded');
+    }
+
+    async function refreshBalance() {
+      document.getElementById('balance-list').innerHTML = '<div class="text-sm text-gray-400">Loading...</div>';
+      const data = await api('/api/balance');
+      const list = document.getElementById('balance-list');
+      if (data.balances?.length) {
+        list.innerHTML = data.balances.map(b =>
+          `<div class="flex justify-between"><span>${b.token?.name || 'Unknown'}</span><span>${parseFloat(b.amount || '0').toLocaleString()} ${b.token?.symbol || ''}</span></div>`
+        ).join('');
+      } else {
+        list.innerHTML = '<div class="text-sm text-gray-400">No balances found</div>';
+      }
+      logTx('Balance refreshed');
+    }
+
+    async function mintTokens(e) {
+      e.preventDefault();
+      const btn = e.target.querySelector('button');
+      btn.disabled = true;
+      btn.textContent = 'Executing...';
+      const to = document.getElementById('mint-to').value.trim();
+      const amount = document.getElementById('mint-amount').value.trim();
+      const resultEl = document.getElementById('mint-result');
+      resultEl.className = 'mt-3 text-sm';
+      logTx(`Minting ${amount} tokens to ${to.slice(0,10)}...`);
+      const data = await api('/api/mint', { method: 'POST', body: JSON.stringify({ to, amount }) });
+      if (data.error) {
+        resultEl.className = 'mt-3 text-sm text-red-400';
+        resultEl.textContent = data.error;
+        logTx(`Mint failed: ${data.error}`, true);
+      } else {
+        resultEl.className = 'mt-3 text-sm text-green-400';
+        resultEl.innerHTML = `Minted! <a href="${data.explorerUrl}" target="_blank" class="text-accent underline">tx</a>`;
+        logTx(`Minted ${amount} tokens → ${to.slice(0,10)}...`);
+        setTimeout(refreshBalance, 3000);
+      }
+      btn.disabled = false;
+      btn.textContent = 'Mint Tokens';
+      resultEl.classList.remove('hidden');
+    }
+
+    async function payUSDC(e) {
+      e.preventDefault();
+      const btn = e.target.querySelector('button');
+      btn.disabled = true;
+      btn.textContent = 'Sending...';
+      const to = document.getElementById('pay-to').value.trim();
+      const amount = document.getElementById('pay-amount').value.trim();
+      const resultEl = document.getElementById('pay-result');
+      resultEl.className = 'mt-3 text-sm';
+      logTx(`Sending ${amount} USDC to ${to.slice(0,10)}...`);
+      const data = await api('/api/pay', { method: 'POST', body: JSON.stringify({ to, amount }) });
+      if (data.error) {
+        resultEl.className = 'mt-3 text-sm text-red-400';
+        resultEl.textContent = data.error;
+        logTx(`Pay failed: ${data.error}`, true);
+      } else {
+        resultEl.className = 'mt-3 text-sm text-green-400';
+        resultEl.innerHTML = `Sent! <a href="${data.explorerUrl}" target="_blank" class="text-accent underline">tx</a>`;
+        logTx(`Sent ${amount} USDC → ${to.slice(0,10)}...`);
+        setTimeout(refreshBalance, 3000);
+      }
+      btn.disabled = false;
+      btn.textContent = 'Send USDC';
+      resultEl.classList.remove('hidden');
+    }
+
+    loadAgent();
+    refreshBalance();
+  </script>
+</body>
+</html>
